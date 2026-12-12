@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telecom Churn Early-Warning &amp; Proactive CRM Command Center</title>
+<meta name="claude:search" content="An interactive light bento dashboard for telecom subscriber churn: a population Sankey flow, an ROI and sensitivity simulator with waterfall and cash-flow charts, Random Forest feature importance, a live subscriber risk triage sandbox with CRM tier routing, and a data pipeline and rollout roadmap. Users move sliders, pick scenario presets and step through a guided story mode. Also called a churn analytics command center or retention ROI dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+      },
+      colors: {
+        brand: { DEFAULT: '#0F4C5C', 50: '#ECF5F7', 100: '#D3E7EC', 200: '#A8CFD8', 600: '#0F4C5C', 700: '#0B3A47', 800: '#082B35' },
+        alert: { DEFAULT: '#D97706', 50: '#FFF7EB', 100: '#FDEBCB', 600: '#D97706', 700: '#B45309' },
+        gain: { DEFAULT: '#059669', 50: '#ECFDF5', 100: '#D1FAE5', 600: '#059669', 700: '#047857' }
+      },
+      boxShadow: {
+        bento: '0 1px 2px rgba(15,23,42,.04), 0 4px 16px -6px rgba(15,23,42,.08)'
+      }
+    }
+  }
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+  [x-cloak] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    background-color: #F8FAFC;
+    background-image:
+      linear-gradient(rgba(15,76,92,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15,76,92,.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: #0F172A;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .bento { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px -6px rgba(15,23,42,.08); }
+  .glass { background: rgba(255,255,255,.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); }
+  .eyebrow { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: #64748B; }
+  .code { font-family: 'JetBrains Mono', monospace; font-size: .82em; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 5px; padding: 0 .35em; color: #0F4C5C; white-space: nowrap; }
+  .chart { width: 100%; }
+  /* range sliders */
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; background: #E2E8F0; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #0F4C5C; box-shadow: 0 1px 4px rgba(15,23,42,.25); cursor: pointer; transition: transform .15s; }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #0F4C5C; cursor: pointer; }
+  input[type=range]:focus-visible { box-shadow: 0 0 0 3px rgba(15,76,92,.25); }
+  /* story focus ring */
+  .story-focus { position: relative; box-shadow: 0 0 0 3px rgba(217,119,6,.55), 0 0 0 9px rgba(217,119,6,.12), 0 10px 30px -10px rgba(217,119,6,.35) !important; border-color: #D97706 !important; animation: focusPulse 2.2s ease-in-out infinite; }
+  @keyframes focusPulse { 0%,100% { box-shadow: 0 0 0 3px rgba(217,119,6,.55), 0 0 0 9px rgba(217,119,6,.10); } 50% { box-shadow: 0 0 0 3px rgba(217,119,6,.75), 0 0 0 14px rgba(217,119,6,.04); } }
+  .fade-in { animation: fadeIn .35s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .tab-btn[aria-selected=true] { background: #0F4C5C; color: #fff; box-shadow: 0 4px 12px -4px rgba(15,76,92,.5); }
+  .tab-btn[aria-selected=true] svg { color: #fff; }
+  .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+  table.data th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: #475569; }
+  .heat-cell { transition: transform .15s, box-shadow .15s; }
+  .heat-cell.active { box-shadow: inset 0 0 0 2.5px #0F172A; }
+  .heat-cell.nearest { box-shadow: inset 0 0 0 2px #0F172A; outline: 2px dashed rgba(15,23,42,.35); outline-offset: -6px; }
+  .lucide { stroke-width: 2; }
+  @media print { .no-print { display: none !important; } }
+</style>
+</head>
+<body class="font-sans min-h-screen" x-data="app()" x-init="boot()">
+
+<!-- ============ STICKY COMMAND BAR ============ -->
+<header class="sticky top-0 z-40 glass border-b border-slate-200/80">
+  <div class="max-w-[1440px] mx-auto px-4 lg:px-8 py-3 flex flex-col xl:flex-row xl:items-center gap-3">
+    <div class="flex items-start gap-3 min-w-0 flex-1">
+      <div class="shrink-0 w-10 h-10 rounded-xl bg-brand text-white grid place-items-center shadow-md">
+        <i data-lucide="radar" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-[15px] sm:text-[17px] font-extrabold tracking-tight text-slate-900 leading-tight">Telecom Churn Early-Warning &amp; Proactive CRM Command Center</h1>
+        <p class="text-[11.5px] sm:text-xs text-slate-500 leading-snug mt-0.5">GCI World April 2026 Final Assignment — Matsuo-Iwasawa Lab, The University of Tokyo <span class="text-slate-300">|</span> <span class="font-semibold text-slate-700">Rifqie Zeaurrakhman</span></p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap no-print">
+      <button @click="toggleStory()" :class="story.on ? 'bg-alert text-white border-alert' : 'bg-white text-slate-700 border-slate-200 hover:border-alert hover:text-alert-700'"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-[13px] font-semibold transition shadow-sm">
+        <i data-lucide="presentation" class="w-4 h-4"></i>
+        <span x-text="story.on ? 'Exit Story Mode' : 'Executive Story Mode (4 Steps)'"></span>
+      </button>
+      <span class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-semibold text-gain-700 bg-gain-50 border border-gain-100 px-2.5 py-1.5 rounded-lg">
+        <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Figures verified vs. <span class="num">Rifqiezea01.ipynb</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- ============ STORY MODE BAR ============ -->
+  <div x-show="story.on" x-cloak x-transition.opacity class="border-t border-alert/30 bg-gradient-to-r from-alert-50 via-white to-brand-50">
+    <div class="max-w-[1440px] mx-auto px-4 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center gap-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto scroll-thin pb-1 lg:pb-0">
+        <template x-for="(s, i) in storySteps" :key="i">
+          <button @click="goStory(i)" class="shrink-0 flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border text-[12px] font-semibold transition"
+                  :class="story.step === i ? 'bg-brand text-white border-brand shadow' : (story.step > i ? 'bg-white text-brand border-brand-200' : 'bg-white text-slate-500 border-slate-200 hover:border-brand-200')">
+            <span class="w-5 h-5 rounded-full grid place-items-center text-[11px] num" :class="story.step === i ? 'bg-alert text-white' : 'bg-slate-100 text-slate-600'" x-text="i+1"></span>
+            <span x-text="s.short"></span>
+          </button>
+        </template>
+      </div>
+      <div class="flex-1 min-w-0 text-[13px] text-slate-700 leading-snug">
+        <span class="font-bold text-brand" x-text="'Step ' + (story.step+1) + ': ' + storySteps[story.step].title"></span>
+        <span class="text-slate-600" x-text="' — ' + storySteps[story.step].text"></span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button @click="goStory(story.step-1)" :disabled="story.step===0" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-[12px] font-semibold disabled:opacity-40 hover:border-brand">← Prev</button>
+        <button @click="story.step===3 ? toggleStory() : goStory(story.step+1)" class="px-3 py-1.5 rounded-lg bg-brand text-white text-[12px] font-semibold hover:bg-brand-700" x-text="story.step===3 ? 'Finish ✓' : 'Next →'"></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1440px] mx-auto px-4 lg:px-8 py-6 space-y-6">
+
+  <!-- ============ KPI STRIP ============ -->
+  <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 lg:gap-4" aria-label="Key performance indicators">
+    <div class="bento p-4">
+      <div class="flex items-center justify-between"><span class="eyebrow">Subscriber Base</span><i data-lucide="users" class="w-4 h-4 text-brand"></i></div>
+      <div class="num text-[26px] font-bold text-slate-900 mt-1.5 leading-none">100,000</div>
+      <div class="text-[11.5px] text-slate-500 mt-2"><span class="num font-semibold text-slate-700">100</span> joined features • <span class="num font-semibold text-slate-700">0</span> nulls</div>
+    </div>
+    <div class="bento p-4">
+      <div class="flex items-center justify-between"><span class="eyebrow">Baseline Churn Rate</span><i data-lucide="user-minus" class="w-4 h-4 text-alert"></i></div>
+      <div class="num text-[26px] font-bold text-alert-700 mt-1.5 leading-none">49.56%</div>
+      <div class="text-[11.5px] text-slate-500 mt-2"><span class="num font-semibold text-slate-700">49,562</span> at-risk vs. <span class="num font-semibold text-slate-700">50,438</span> retained</div>
+    </div>
+    <div class="bento p-4">
+      <div class="flex items-center justify-between"><span class="eyebrow">Revenue-at-Risk</span><i data-lucide="triangle-alert" class="w-4 h-4 text-alert"></i></div>
+      <div class="num text-[26px] font-bold text-slate-900 mt-1.5 leading-none">$2.87M<span class="text-[14px] text-slate-500 font-semibold">/mo</span></div>
+      <div class="text-[11.5px] text-slate-500 mt-2"><span class="num font-semibold text-slate-700">$34.44M/yr</span> at <span class="num font-semibold text-slate-700">$57.91</span> mean ARPU</div>
+    </div>
+    <div class="bento p-4">
+      <div class="flex items-center justify-between"><span class="eyebrow">Random Forest Accuracy</span><i data-lucide="trees" class="w-4 h-4 text-brand"></i></div>
+      <div class="num text-[26px] font-bold text-brand mt-1.5 leading-none">62.43%</div>
+      <div class="text-[11.5px] text-slate-500 mt-2"><span class="num font-semibold text-gain-700">+11.99 pp</span> lift over <span class="num font-semibold text-slate-700">50.44%</span> majority baseline</div>
+    </div>
+    <div class="bento p-4 col-span-2 md:col-span-1 border-gain-100 bg-gradient-to-br from-white to-gain-50">
+      <div class="flex items-center justify-between"><span class="eyebrow">Net Year-1 Benefit (10% Lift)</span><i data-lucide="trending-up" class="w-4 h-4 text-gain"></i></div>
+      <div class="num text-[26px] font-bold text-gain-700 mt-1.5 leading-none">+$3.23M</div>
+      <div class="text-[11.5px] text-slate-500 mt-2"><span class="num font-semibold text-slate-700">1,540%</span> ROI • Month-1 Payback <span class="num font-semibold text-gain-700">+$132K</span></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB NAV ============ -->
+  <nav class="bento p-1.5 flex gap-1 overflow-x-auto scroll-thin no-print" role="tablist" aria-label="Views">
+    <template x-for="t in tabs" :key="t.id">
+      <button class="tab-btn shrink-0 flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-slate-600 hover:bg-slate-50 transition"
+              role="tab" :aria-selected="tab === t.id" @click="setTab(t.id)">
+        <span class="num text-[11px] px-1.5 py-0.5 rounded-md" :class="tab===t.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'" x-text="t.n"></span>
+        <span x-text="t.label"></span>
+      </button>
+    </template>
+  </nav>
+
+  <!-- =====================================================================
+       TAB 1 — STRATEGIC OVERVIEW
+  ====================================================================== -->
+  <section x-show="tab==='overview'" class="space-y-6 fade-in" role="tabpanel">
+    <div id="card-sankey" class="bento p-5 lg:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-3">
+        <div>
+          <div class="eyebrow">Population &amp; Revenue Flow · N = 100,000</div>
+          <h2 class="text-lg lg:text-xl font-extrabold tracking-tight mt-1">Where the <span class="text-alert-700 num">$34.44M</span> churn exposure flows — and where a 10% lift recaptures it</h2>
+        </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-[11.5px] text-slate-600">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#0F4C5C"></span>Retained core</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#D97706"></span>At-risk / CRM tiers</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#059669"></span>Saved revenue</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:#94A3B8"></span>Unrecovered attrition</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto scroll-thin -mx-1 px-1"><div id="ch-sankey" class="chart" style="height:470px;min-width:900px"></div></div>
+      <p class="md:hidden text-[10.5px] text-slate-400 mt-1">← Swipe to explore the full flow →</p>
+      <div class="mt-3 flex flex-col md:flex-row gap-3 text-[11.5px]">
+        <div class="flex-1 flex items-start gap-2 rounded-xl bg-brand-50 border border-brand-100 px-3.5 py-2.5 text-slate-700">
+          <i data-lucide="lightbulb" class="w-4 h-4 text-brand shrink-0 mt-0.5"></i>
+          <p><b class="text-brand">Key Executive Insight:</b> Moving from reactive cancellation defense to automated behavioral triggers recovers <b class="num">$287,032/month</b> under a conservative 10% retention target, which pays back the <b class="num">$150,000</b> initial implementation cost in the first month of operation.</p>
+        </div>
+        <div class="md:w-[38%] flex items-start gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-slate-500">
+          <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <p>Aggregate volumes (<span class="num">49,562</span> at-risk → <span class="num">~4,956</span> saved / <span class="num">44,606</span> unrecovered) are verified. <b>The per-tier band widths are illustrative only:</b> they assume an even Tier 1A/1B split, with the Tier 2 watchlist drawn at 20% of the pool. The source reports no tier-level counts.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <template x-for="(w, i) in workflow" :key="i">
+        <div class="bento p-5 flex flex-col" :class="i===3 ? 'bg-gradient-to-br from-white to-amber-50/70 border-amber-200' : ''">
+          <div class="flex items-center gap-2.5">
+            <span class="num w-7 h-7 rounded-lg grid place-items-center text-[12px] font-bold" :class="i===3 ? 'bg-alert text-white' : 'bg-brand text-white'" x-text="i+1"></span>
+            <h3 class="font-bold text-[14.5px] text-slate-900" x-text="w.title"></h3>
+          </div>
+          <p class="text-[12.5px] text-slate-600 leading-relaxed mt-3 flex-1" x-html="w.body"></p>
+          <div class="mt-4 pt-3 border-t border-dashed border-slate-200">
+            <div class="eyebrow !text-[9.5px]">Verified Colab output</div>
+            <div class="num text-[12.5px] font-semibold mt-1" :class="i===3 ? 'text-gain-700' : 'text-brand'" x-html="w.out"></div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       TAB 2 — ROI SIMULATOR
+  ====================================================================== -->
+  <section x-show="tab==='roi'" x-cloak class="space-y-6 fade-in" role="tabpanel">
+    <div class="bento p-5 lg:p-6">
+      <div class="flex flex-col xl:flex-row xl:items-center gap-4 justify-between">
+        <div>
+          <div class="eyebrow">Scenario Presets</div>
+          <h2 class="text-lg font-extrabold tracking-tight mt-1">Financial ROI &amp; Sensitivity Simulator</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="p in roiPresets" :key="p.id">
+            <button @click="applyRoiPreset(p)" class="px-3 py-2 rounded-xl border text-[12px] font-semibold transition"
+                    :class="activeRoiPreset===p.id ? 'bg-brand text-white border-brand shadow' : 'bg-white border-slate-200 text-slate-700 hover:border-brand'">
+              <span x-text="p.label"></span>
+            </button>
+          </template>
+          <button @click="resetRoi()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 hover:border-slate-400"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Reset</button>
+          <button @click="exportCsv()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gain text-white text-[12px] font-semibold hover:bg-gain-700 shadow-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i>Export Scenario CSV</button>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4 mt-5">
+        <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/60">
+          <div class="flex justify-between items-baseline"><label for="s-lift" class="text-[12px] font-semibold text-slate-600">Target Retention Lift</label><span class="num text-[15px] font-bold text-brand" x-text="lift.toFixed(1) + '%'"></span></div>
+          <input id="s-lift" type="range" min="5" max="25" step="0.5" x-model.number="lift" class="mt-3">
+          <div class="flex justify-between num text-[10.5px] text-slate-400 mt-1.5"><span>5%</span><span>25%</span></div>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/60">
+          <div class="flex justify-between items-baseline"><label for="s-arpu" class="text-[12px] font-semibold text-slate-600">Mean Monthly ARPU</label><span class="num text-[15px] font-bold text-brand" x-text="'$' + arpu.toFixed(2)"></span></div>
+          <input id="s-arpu" type="range" min="40" max="90" step="0.01" x-model.number="arpu" class="mt-3">
+          <div class="flex justify-between num text-[10.5px] text-slate-400 mt-1.5"><span>$40</span><span>$90</span></div>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/60">
+          <div class="flex justify-between items-baseline"><label for="s-setup" class="text-[12px] font-semibold text-slate-600">Initial Setup Cost</label><span class="num text-[15px] font-bold text-brand" x-text="fmtUSD(setup)"></span></div>
+          <input id="s-setup" type="range" min="50000" max="300000" step="5000" x-model.number="setup" class="mt-3">
+          <div class="flex justify-between num text-[10.5px] text-slate-400 mt-1.5"><span>$50K</span><span>$300K</span></div>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/60">
+          <div class="flex justify-between items-baseline"><label for="s-maint" class="text-[12px] font-semibold text-slate-600">Monthly Maintenance</label><span class="num text-[15px] font-bold text-brand" x-text="fmtUSD(maint) + '/mo'"></span></div>
+          <input id="s-maint" type="range" min="2000" max="15000" step="500" x-model.number="maint" class="mt-3">
+          <div class="flex justify-between num text-[10.5px] text-slate-400 mt-1.5"><span>$2K</span><span>$15K</span></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
+        <div class="rounded-xl border border-slate-200 p-3.5"><div class="eyebrow !text-[9.5px]">Saved Subscribers / Mo</div><div class="num text-[19px] font-bold mt-1" x-text="'~' + fmtInt(roi.saved)"></div></div>
+        <div class="rounded-xl border border-slate-200 p-3.5"><div class="eyebrow !text-[9.5px]">Gross Retained / Yr</div><div class="num text-[19px] font-bold mt-1 text-brand" x-text="'+' + fmtUSD(roi.grossYr)"></div></div>
+        <div class="rounded-xl border border-slate-200 p-3.5"><div class="eyebrow !text-[9.5px]">Total Year-1 Cost</div><div class="num text-[19px] font-bold mt-1 text-alert-700" x-text="'-' + fmtUSD(roi.cost)"></div></div>
+        <div class="rounded-xl border p-3.5" :class="roi.net>=0 ? 'border-gain-100 bg-gain-50' : 'border-alert-100 bg-alert-50'"><div class="eyebrow !text-[9.5px]">Net Year-1 Benefit</div><div class="num text-[19px] font-bold mt-1" :class="roi.net>=0 ? 'text-gain-700' : 'text-alert-700'" x-text="(roi.net>=0?'+':'-') + fmtUSD(Math.abs(roi.net))"></div></div>
+        <div class="rounded-xl border border-slate-200 p-3.5 col-span-2 lg:col-span-1"><div class="eyebrow !text-[9.5px]">ROI • Payback</div><div class="num text-[19px] font-bold mt-1"><span x-text="fmtInt(roi.roi) + '%'"></span> <span class="text-[12px] text-slate-500 font-semibold" x-text="roi.payback ? '• Month ' + roi.payback : '• >12 mo'"></span></div></div>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-3">Model: Gross/mo = <span class="code">49,562 × ARPU × lift</span> (whole dollars); Net Y1 = Gross/mo × 12 − Setup − 12 × Maintenance. At the default, $57.91 stands for the notebook's unrounded mean <span class="code">avgrev</span> (<span class="num">$2,870,325.32 ÷ 49,562</span>), so the outputs reproduce the slide-12 figures exactly.</p>
+    </div>
+
+    <div class="grid xl:grid-cols-2 gap-6">
+      <div id="card-waterfall" class="bento p-5">
+        <div class="eyebrow">Chart A · Year-1 Financial Bridge ($ Thousands)</div>
+        <h3 class="font-bold text-[15px] mt-1">Gross retained revenue → costs → net benefit</h3>
+        <div id="ch-waterfall" class="chart mt-2" style="height:340px"></div>
+      </div>
+      <div id="card-cumflow" class="bento p-5">
+        <div class="eyebrow">Chart B · 12-Month Cumulative Net Cash Flow</div>
+        <h3 class="font-bold text-[15px] mt-1">Payback timing and Month-12 cumulative total</h3>
+        <div id="ch-cumflow" class="chart mt-2" style="height:340px"></div>
+      </div>
+    </div>
+
+    <div class="bento p-5 lg:p-6">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-2">
+        <div>
+          <div class="eyebrow">Sensitivity Matrix · Net Year-1 Benefit</div>
+          <h3 class="font-bold text-[15px] mt-1">Retention lift × ARPU <span class="text-slate-400 font-medium">(at current setup <span class="num" x-text="fmtUSD(setup)"></span> + <span class="num" x-text="fmtUSD(maint)"></span>/mo maintenance)</span></h3>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-4 h-4 rounded" style="box-shadow: inset 0 0 0 2.5px #0F172A"></span>Active scenario</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-16 h-2.5 rounded" style="background:linear-gradient(90deg,#ECFDF5,#059669,#065F46)"></span>Net benefit</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto scroll-thin mt-4">
+        <table class="w-full min-w-[560px] border-separate" style="border-spacing:4px;table-layout:fixed">
+          <colgroup><col style="width:118px"><col><col><col><col></colgroup>
+          <thead>
+            <tr>
+              <th class="text-left text-[11px] font-semibold text-slate-500 px-2 w-[120px]">Lift ↓ / ARPU →</th>
+              <template x-for="a in sensArpu" :key="a"><th class="num text-[12px] font-bold text-slate-700 py-1.5" x-text="'$' + a.toFixed(2)"></th></template>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="l in sensLift" :key="l">
+              <tr>
+                <th class="num text-left text-[12px] font-bold text-slate-700 px-2" x-text="l + '%'"></th>
+                <template x-for="a in sensArpu" :key="a">
+                  <td class="heat-cell num text-center text-[13px] font-semibold rounded-lg py-3 cursor-pointer hover:scale-[1.03]"
+                      :class="cellState(l,a)" :style="cellStyle(l,a)" @click="lift=l; arpu=a; activeRoiPreset=null"
+                      :title="'Lift ' + l + '% × ARPU $' + a.toFixed(2) + ' → click to load'"
+                      x-text="fmtShort(netFor(l,a))"></td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-2">Click any cell to load it into the sliders. A solid outline marks an exact match with the active scenario; a dashed outline marks the nearest grid cell.</p>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       TAB 3 — FEATURE LAB
+  ====================================================================== -->
+  <section x-show="tab==='features'" x-cloak class="space-y-6 fade-in" role="tabpanel">
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div id="card-eqp" class="bento p-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="eyebrow">Trigger 1 · Handset Ageing (<span class="normal-case">eqpdays</span>)</div>
+            <h3 class="font-bold text-[15px] mt-1">Churners carry handsets 57.81 days older</h3>
+          </div>
+          <span class="num shrink-0 text-[12px] font-bold text-alert-700 bg-alert-50 border border-alert-100 px-2 py-1 rounded-lg">+57.81d / +15.9%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <div class="rounded-xl bg-brand-50 border border-brand-100 p-3"><div class="text-[11px] text-slate-500">Retained (n = 50,438)</div><div class="num text-xl font-bold text-brand">363.28 <span class="text-[12px]">days</span></div></div>
+          <div class="rounded-xl bg-alert-50 border border-alert-100 p-3"><div class="text-[11px] text-slate-500">Churned (n = 49,562)</div><div class="num text-xl font-bold text-alert-700">421.09 <span class="text-[12px]">days</span></div></div>
+        </div>
+        <div id="ch-eqp" class="chart mt-2" style="height:250px"></div>
+      </div>
+      <div id="card-ovr" class="bento p-5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="eyebrow">Trigger 2 · Overage Bill Shock (<span class="normal-case">ovrrev_Mean</span>)</div>
+            <h3 class="font-bold text-[15px] mt-1">Churners pay $1.41/mo more in overage fees</h3>
+          </div>
+          <span class="num shrink-0 text-[12px] font-bold text-alert-700 bg-alert-50 border border-alert-100 px-2 py-1 rounded-lg">+$1.41/mo / +11.0%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <div class="rounded-xl bg-brand-50 border border-brand-100 p-3"><div class="text-[11px] text-slate-500">Retained (n = 50,438)</div><div class="num text-xl font-bold text-brand">$12.82 <span class="text-[12px]">/mo</span></div></div>
+          <div class="rounded-xl bg-alert-50 border border-alert-100 p-3"><div class="text-[11px] text-slate-500">Churned (n = 49,562)</div><div class="num text-xl font-bold text-alert-700">$14.23 <span class="text-[12px]">/mo</span></div></div>
+        </div>
+        <div id="ch-ovr" class="chart mt-2" style="height:250px"></div>
+      </div>
+    </div>
+
+    <div class="grid xl:grid-cols-3 gap-6">
+      <div id="card-gini" class="bento p-5 xl:col-span-2">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div>
+            <div class="eyebrow">Random Forest Explainability · Gini Importance</div>
+            <h3 class="font-bold text-[15px] mt-1">Top 10 churn drivers, color-coded by CRM lever</h3>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <template x-for="f in leverFilters" :key="f.id">
+              <button @click="leverFilter=f.id" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11.5px] font-semibold transition"
+                      :class="leverFilter===f.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'">
+                <span class="w-2 h-2 rounded-sm" :style="'background:' + f.color"></span><span x-text="f.label"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+        <div id="ch-gini" class="chart mt-2" style="height:440px"></div>
+        <p class="text-[11px] text-slate-400">Scores come from <span class="code">rf_model.feature_importances_</span> (100 trees, <span class="code">random_state=42</span>). Hover a bar to see the full 6-decimal value.</p>
+      </div>
+      <div class="flex flex-col gap-6">
+        <div id="card-bench" class="bento p-5">
+          <div class="eyebrow">Model Benchmark · Hold-out N = 20,000</div>
+          <h3 class="font-bold text-[15px] mt-1">Random Forest vs. majority-class baseline</h3>
+          <div id="ch-bench" class="chart mt-1" style="height:220px"></div>
+          <div class="grid grid-cols-3 gap-2 mt-2 text-center">
+            <div class="rounded-lg bg-slate-50 border border-slate-200 py-2"><div class="num font-bold text-[14px]">100</div><div class="text-[10px] text-slate-500">trees</div></div>
+            <div class="rounded-lg bg-slate-50 border border-slate-200 py-2"><div class="num font-bold text-[14px]">80/20</div><div class="text-[10px] text-slate-500">split</div></div>
+            <div class="rounded-lg bg-gain-50 border border-gain-100 py-2"><div class="num font-bold text-[14px] text-gain-700">+11.99</div><div class="text-[10px] text-slate-500">pp lift</div></div>
+          </div>
+        </div>
+        <div class="bento p-5">
+          <div class="eyebrow">Signal Tiers → Intervenability</div>
+          <ul class="mt-3 space-y-3 text-[12.5px]">
+            <li class="flex gap-2.5"><span class="w-1 rounded-full shrink-0" style="background:#0F4C5C"></span><div><b>Primary actionable</b> (#1, #2, #4): <span class="code">eqpdays</span> <span class="code">change_mou</span> <span class="code">change_rev</span>: addressable through Device Refresh &amp; Usage-Anomaly triggers.</div></li>
+            <li class="flex gap-2.5"><span class="w-1 rounded-full shrink-0" style="background:#64748B"></span><div><b>Tenure &amp; baseline usage</b> (#3, #5): <span class="code">months</span> <span class="code">mou_Mean</span>: lifecycle maturity and engagement intensity.</div></li>
+            <li class="flex gap-2.5"><span class="w-1 rounded-full shrink-0" style="background:#94A3B8"></span><div><b>Cumulative spend &amp; volume</b> (#6–#10): prioritizes high-<span class="code">totrev</span> accounts for VIP early-upgrade perks.</div></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       TAB 4 — SUBSCRIBER SANDBOX
+  ====================================================================== -->
+  <section x-show="tab==='sandbox'" x-cloak class="space-y-6 fade-in" role="tabpanel">
+    <div id="sandbox-top" class="grid xl:grid-cols-12 gap-6">
+      <!-- controls -->
+      <div class="bento p-5 xl:col-span-4">
+        <div class="eyebrow">Subscriber Profile Controls</div>
+        <h3 class="font-bold text-[15px] mt-1">Live triage parameters</h3>
+        <div class="grid grid-cols-2 gap-2 mt-4">
+          <template x-for="p in subPresets" :key="p.id">
+            <button @click="loadSub(p)" class="text-left rounded-xl border px-3 py-2 transition"
+                    :class="activeSub===p.id ? 'border-brand bg-brand-50' : 'border-slate-200 hover:border-brand-200 bg-white'">
+              <div class="text-[12px] font-bold text-slate-800" x-text="p.name"></div>
+              <div class="text-[10.5px] text-slate-500" x-text="p.hint"></div>
+            </button>
+          </template>
+        </div>
+        <div class="space-y-4 mt-5">
+          <div>
+            <div class="flex justify-between items-baseline"><label for="x-eqp" class="text-[12px] font-semibold text-slate-600">Handset age <span class="code">eqpdays</span></label><span class="num text-[14px] font-bold" :class="sub.eqp>400 ? 'text-alert-700' : 'text-brand'" x-text="sub.eqp + ' d'"></span></div>
+            <input id="x-eqp" type="range" min="0" max="900" step="1" x-model.number="sub.eqp" @input="activeSub=null" class="mt-2">
+            <div class="flex justify-between num text-[10px] text-slate-400 mt-1"><span>0</span><span class="text-alert-700">400 d trigger</span><span>900</span></div>
+          </div>
+          <div>
+            <div class="flex justify-between items-baseline"><label for="x-chg" class="text-[12px] font-semibold text-slate-600">Usage change <span class="code">change_mou</span></label><span class="num text-[14px] font-bold" :class="sub.chg<=-10 ? 'text-alert-700' : 'text-brand'" x-text="(sub.chg>0?'+':'') + sub.chg + '%'"></span></div>
+            <input id="x-chg" type="range" min="-80" max="50" step="1" x-model.number="sub.chg" @input="activeSub=null" class="mt-2">
+            <div class="flex justify-between num text-[10px] text-slate-400 mt-1"><span>-80%</span><span>0</span><span>+50%</span></div>
+          </div>
+          <div>
+            <div class="flex justify-between items-baseline"><label for="x-ovr" class="text-[12px] font-semibold text-slate-600">Overage bill <span class="code">ovrrev_Mean</span></label><span class="num text-[14px] font-bold" :class="sub.ovr>14.23 ? 'text-alert-700' : 'text-brand'" x-text="'$' + sub.ovr.toFixed(2) + '/mo'"></span></div>
+            <input id="x-ovr" type="range" min="0" max="60" step="0.5" x-model.number="sub.ovr" @input="activeSub=null" class="mt-2">
+            <div class="flex justify-between num text-[10px] text-slate-400 mt-1"><span>$0</span><span class="text-alert-700">&gt;$14.23 trigger</span><span>$60</span></div>
+          </div>
+          <div>
+            <div class="flex justify-between items-baseline"><label for="x-mon" class="text-[12px] font-semibold text-slate-600">Tenure <span class="code">months</span></label><span class="num text-[14px] font-bold text-brand" x-text="sub.mon + ' mo'"></span></div>
+            <input id="x-mon" type="range" min="1" max="60" step="1" x-model.number="sub.mon" @input="activeSub=null" class="mt-2">
+            <div class="flex justify-between num text-[10px] text-slate-400 mt-1"><span>1</span><span>Month 11</span><span>60</span></div>
+          </div>
+          <div>
+            <div class="flex justify-between items-baseline"><label for="x-tot" class="text-[12px] font-semibold text-slate-600">Lifetime revenue <span class="code">totrev</span></label><span class="num text-[14px] font-bold text-brand" x-text="fmtUSD(sub.tot)"></span></div>
+            <input id="x-tot" type="range" min="100" max="4000" step="10" x-model.number="sub.tot" @input="activeSub=null" class="mt-2">
+            <div class="flex justify-between num text-[10px] text-slate-400 mt-1"><span>$100</span><span>VIP ≥ $2,000</span><span>$4,000</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- gauge + routing -->
+      <div class="xl:col-span-8 grid md:grid-cols-2 gap-6">
+        <div id="card-gauge" class="bento p-5">
+          <div class="eyebrow">Surrogate Churn Propensity</div>
+          <div id="ch-gauge" class="chart" style="height:250px"></div>
+          <div class="flex items-center justify-center gap-2 -mt-2">
+            <span class="text-[11.5px] font-bold px-2.5 py-1 rounded-full" :class="risk.p>=0.5 ? 'bg-alert-50 text-alert-700 border border-alert-100' : 'bg-brand-50 text-brand border border-brand-100'"
+                  x-text="risk.p>=0.5 ? '▲ ML-flagged high risk (≥ 50%)' : '● Below flag threshold (< 50%)'"></span>
+            <span x-show="sub.tot>=2000" class="text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-slate-900 text-white">★ VIP totrev</span>
+          </div>
+        </div>
+
+        <div id="card-route" class="bento p-5 flex flex-col">
+          <div class="eyebrow">Prescribed CRM Routing</div>
+          <div class="mt-3 flex-1 rounded-2xl p-4 border-2 transition-all" :class="tierMeta[risk.tier].box">
+            <div class="flex items-center gap-2">
+              <span class="num text-[11px] font-bold px-2 py-0.5 rounded-md text-white" :style="'background:' + tierMeta[risk.tier].color" x-text="'TIER ' + risk.tier"></span>
+              <span class="text-[11px] font-semibold text-slate-500" x-text="tierMeta[risk.tier].intensity"></span>
+            </div>
+            <h4 class="font-extrabold text-[17px] mt-2 text-slate-900" x-text="tierMeta[risk.tier].name"></h4>
+            <p class="text-[12.5px] text-slate-700 mt-1.5 leading-relaxed" x-text="tierMeta[risk.tier].action"></p>
+            <div class="mt-3 pt-3 border-t border-slate-900/10">
+              <div class="eyebrow !text-[9.5px]">Why this route</div>
+              <ul class="mt-1.5 space-y-1 text-[12px] text-slate-700">
+                <template x-for="r in risk.reasons" :key="r"><li class="flex gap-1.5"><span class="text-slate-400">›</span><span x-text="r"></span></li></template>
+              </ul>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1 mt-3">
+            <template x-for="t in ['1A','1B','2','3']" :key="t">
+              <div class="text-center rounded-lg py-1.5 text-[10.5px] font-bold num border transition"
+                   :class="risk.tier===t ? 'text-white border-transparent' : 'text-slate-400 border-slate-200 bg-white'"
+                   :style="risk.tier===t ? 'background:' + tierMeta[t].color : ''" x-text="'T' + t"></div>
+            </template>
+          </div>
+        </div>
+
+        <div id="card-shap" class="bento p-5">
+          <div class="eyebrow">Individual Risk Driver Waterfall (SHAP-style)</div>
+          <h3 class="font-bold text-[14px] mt-1">Base rate <span class="num">49.56%</span> → feature contributions → final propensity</h3>
+          <div id="ch-shap" class="chart" style="height:280px"></div>
+        </div>
+        <div id="card-radar" class="bento p-5">
+          <div class="eyebrow">Behavioral Radar vs. Cohort Means</div>
+          <h3 class="font-bold text-[14px] mt-1">Active subscriber vs. churned / retained cohorts</h3>
+          <div id="ch-radar" class="chart" style="height:280px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-start gap-2 rounded-xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-[11.5px] text-slate-600">
+      <i data-lucide="flask-conical" class="w-4 h-4 text-alert-700 shrink-0 mt-0.5"></i>
+      <p><b class="text-alert-700">Surrogate scoring disclosure:</b> The browser cannot run the 100-tree Random Forest, so the gauge uses a transparent logistic surrogate. It is anchored on the verified <span class="num">49.56%</span> base rate, the cohort means (<span class="num">421.09d</span> vs <span class="num">363.28d</span>; <span class="num">$14.23</span> vs <span class="num">$12.82</span>) and the Gini ranking, and it uses the 50% classification threshold. Its weights are illustrative, not fitted. The routing rules (<span class="code">eqpdays &gt; 400</span>, <span class="code">ovrrev_Mean &gt; $14.23</span>, negative <span class="code">change_mou</span>, the 330–400d watchlist) follow slides 10–11. The batch queue holds 12 synthetic archetypes, not real customer records.</p>
+    </div>
+
+    <!-- batch queue -->
+    <div id="card-queue" class="bento p-5 lg:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+        <div>
+          <div class="eyebrow">Live CRM Batch Queue · 12 anonymized archetype accounts</div>
+          <h3 class="font-bold text-[15px] mt-1">Click any row to load it into the triage sandbox</h3>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="search" x-model="q" placeholder="Search ID or archetype…" class="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-[12.5px] w-full sm:w-64 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15">
+          </div>
+          <div class="flex gap-1">
+            <template x-for="t in ['All','1A','1B','2','3']" :key="t">
+              <button @click="tierFilter=t" class="px-2.5 py-2 rounded-lg border text-[11.5px] font-bold num transition"
+                      :class="tierFilter===t ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'"
+                      x-text="t==='All' ? 'All (' + queue.length + ')' : 'T' + t + ' (' + queueCount(t) + ')'"></button>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div class="overflow-x-auto scroll-thin mt-4">
+        <table class="data w-full min-w-[860px] text-[12.5px]">
+          <thead>
+            <tr class="border-b border-slate-200">
+              <th class="text-left py-2.5 px-2">Account</th><th class="text-left py-2.5 px-2">Archetype</th>
+              <th class="text-right py-2.5 px-2">eqpdays</th><th class="text-right py-2.5 px-2">change_mou</th>
+              <th class="text-right py-2.5 px-2">ovrrev_Mean</th><th class="text-right py-2.5 px-2">months</th>
+              <th class="text-right py-2.5 px-2">totrev</th><th class="text-left py-2.5 px-2 w-40">Propensity</th><th class="text-left py-2.5 px-2">Route</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in filteredQueue()" :key="r.id">
+              <tr @click="loadSub(r, true)" class="border-b border-slate-100 cursor-pointer transition hover:bg-brand-50/60" :class="activeSub===r.id ? 'bg-brand-50' : ''">
+                <td class="py-2.5 px-2 num font-semibold text-slate-700" x-text="r.id"></td>
+                <td class="py-2.5 px-2 font-semibold text-slate-800" x-text="r.name"></td>
+                <td class="py-2.5 px-2 num text-right" :class="r.eqp>400 ? 'text-alert-700 font-bold' : ''" x-text="r.eqp + 'd'"></td>
+                <td class="py-2.5 px-2 num text-right" :class="r.chg<=-10 ? 'text-alert-700 font-bold' : ''" x-text="(r.chg>0?'+':'') + r.chg + '%'"></td>
+                <td class="py-2.5 px-2 num text-right" :class="r.ovr>14.23 ? 'text-alert-700 font-bold' : ''" x-text="'$' + r.ovr.toFixed(2)"></td>
+                <td class="py-2.5 px-2 num text-right" x-text="r.mon"></td>
+                <td class="py-2.5 px-2 num text-right" x-text="fmtUSD(r.tot)"></td>
+                <td class="py-2.5 px-2">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" :style="'width:' + (score(r).p*100) + '%;background:' + (score(r).p>=0.5 ? '#D97706' : '#0F4C5C')"></div></div>
+                    <span class="num text-[11.5px] font-semibold w-11 text-right" x-text="(score(r).p*100).toFixed(1) + '%'"></span>
+                  </div>
+                </td>
+                <td class="py-2.5 px-2"><span class="num text-[10.5px] font-bold px-2 py-1 rounded-md text-white whitespace-nowrap" :style="'background:' + tierMeta[score(r).tier].color" x-text="'T' + score(r).tier + ' · ' + tierMeta[score(r).tier].short"></span></td>
+              </tr>
+            </template>
+            <tr x-show="filteredQueue().length===0"><td colspan="9" class="text-center text-slate-400 py-6">No accounts match this filter.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       TAB 5 — PIPELINE, ROLLOUT & GOVERNANCE
+  ====================================================================== -->
+  <section x-show="tab==='pipeline'" x-cloak class="space-y-6 fade-in" role="tabpanel">
+    <div class="bento p-5 lg:p-6">
+      <div class="eyebrow">Data Engineering · Rifqiezea01.ipynb</div>
+      <h2 class="text-lg font-extrabold tracking-tight mt-1">5-step leak-free preprocessing pipeline</h2>
+      <div class="mt-5 grid grid-cols-5 gap-1 sm:gap-2 relative">
+        <div class="absolute top-[18px] left-[10%] right-[10%] h-0.5 bg-slate-200 -z-0"></div>
+        <div class="absolute top-[18px] left-[10%] h-0.5 bg-brand transition-all duration-500 -z-0" :style="'width:' + (pipeStep*20) + '%'"></div>
+        <template x-for="(s, i) in pipeline" :key="i">
+          <button @click="pipeStep=i" class="relative z-10 flex flex-col items-center text-center group">
+            <span class="num w-9 h-9 rounded-full grid place-items-center text-[13px] font-bold border-2 transition"
+                  :class="pipeStep===i ? 'bg-alert text-white border-alert shadow-lg scale-110' : (pipeStep>i ? 'bg-brand text-white border-brand' : 'bg-white text-slate-500 border-slate-300 group-hover:border-brand')" x-text="i+1"></span>
+            <span class="mt-2 text-[10.5px] sm:text-[12px] font-semibold leading-tight" :class="pipeStep===i ? 'text-slate-900' : 'text-slate-500'" x-text="s.title"></span>
+          </button>
+        </template>
+      </div>
+      <div class="mt-6 grid lg:grid-cols-5 gap-5">
+        <div class="lg:col-span-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-5" :key="pipeStep">
+          <div class="flex items-center gap-2"><span class="num text-[11px] font-bold px-2 py-0.5 rounded-md bg-brand text-white" x-text="'STEP ' + (pipeStep+1)"></span><h3 class="font-bold text-[15px]" x-text="pipeline[pipeStep].title"></h3></div>
+          <p class="text-[13px] text-slate-700 mt-3 leading-relaxed" x-html="pipeline[pipeStep].impl"></p>
+          <pre class="mt-3 rounded-xl bg-[#0B2530] text-[#CDE8EE] text-[11.5px] leading-relaxed p-4 overflow-x-auto scroll-thin num" x-text="pipeline[pipeStep].code"></pre>
+          <div class="mt-3 flex items-start gap-2 text-[12.5px] text-slate-700"><i data-lucide="shield-check" class="w-4 h-4 text-gain shrink-0 mt-0.5"></i><span x-html="pipeline[pipeStep].purpose"></span></div>
+        </div>
+        <div class="lg:col-span-2 rounded-2xl border border-slate-200 p-4">
+          <div class="eyebrow">Sparsity audit · % missing before imputation</div>
+          <div class="text-[11.5px] text-slate-500 mt-1">Top 12 of <span class="num font-semibold text-slate-700">43</span> columns with nulls. All were imputed, leaving <span class="num font-semibold text-gain-700">0</span> nulls.</div>
+          <div id="ch-missing" class="chart" style="height:330px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid xl:grid-cols-5 gap-6">
+      <div class="bento p-5 lg:p-6 xl:col-span-3">
+        <div class="eyebrow">3-Month Phased Deployment Roadmap</div>
+        <h3 class="font-bold text-[15px] mt-1">A 5,000-account A/B pilot validates the lift before full scale</h3>
+        <div class="mt-4 space-y-3">
+          <template x-for="(ph, i) in phases" :key="i">
+            <button @click="phaseOpen = (phaseOpen===i ? -1 : i)" class="w-full text-left rounded-2xl border p-4 transition"
+                    :class="phaseOpen===i ? (i===1 ? 'border-brand bg-brand-50/70 shadow-sm' : 'border-brand bg-white shadow-sm') : 'border-slate-200 bg-white hover:border-brand-200'">
+              <div class="flex items-center gap-3">
+                <span class="num shrink-0 w-14 text-center text-[11px] font-bold py-1 rounded-lg" :class="phaseOpen===i ? 'bg-brand text-white' : 'bg-slate-100 text-slate-600'" x-text="ph.when"></span>
+                <div class="flex-1 min-w-0">
+                  <div class="font-bold text-[14px] text-slate-900" x-text="ph.title"></div>
+                  <div class="text-[11.5px] text-slate-500" x-text="ph.gate"></div>
+                </div>
+                <span class="text-slate-400 text-[18px] transition" :class="phaseOpen===i ? 'rotate-90' : ''">›</span>
+              </div>
+              <div x-show="phaseOpen===i" x-transition.opacity class="text-[12.5px] text-slate-700 leading-relaxed mt-3 pl-[68px]" x-html="ph.body"></div>
+            </button>
+          </template>
+        </div>
+      </div>
+      <div class="bento p-5 lg:p-6 xl:col-span-2">
+        <div class="eyebrow">Risk Governance</div>
+        <h3 class="font-bold text-[15px] mt-1">Mitigation controls</h3>
+        <div class="mt-4 space-y-3">
+          <div class="rounded-2xl border border-alert-100 bg-alert-50/60 p-4">
+            <div class="flex items-center gap-2"><i data-lucide="coins" class="w-4 h-4 text-alert-700"></i><div class="font-bold text-[13.5px]">ARPU &amp; Subsidy Leakage</div></div>
+            <p class="text-[12.5px] text-slate-700 mt-2 leading-relaxed">5G handset subsidies are tied strictly to <span class="code">eqpdays &gt; 400</span> with mandatory <b>12–24 month renewal contracts</b>. High-<span class="code">totrev</span> VIP tiers get priority for premium hardware perks. Tier 3 receives <b>$0</b> subsidy.</p>
+          </div>
+          <div class="rounded-2xl border border-brand-100 bg-brand-50/60 p-4">
+            <div class="flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-brand"></i><div class="font-bold text-[13.5px]">Model Drift &amp; Alert Fatigue</div></div>
+            <p class="text-[12.5px] text-slate-700 mt-2 leading-relaxed">The Random Forest is <b>retrained monthly</b> to adapt to seasonal usage shifts, and automated SMS overage and plan-upgrade notifications are <b>capped per billing cycle</b>.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 p-4">
+            <div class="flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4 text-slate-500"></i><div class="font-bold text-[13.5px]">References &amp; Disclosure</div></div>
+            <ol class="text-[11.5px] text-slate-600 mt-2 space-y-1 list-decimal pl-4">
+              <li>Gallo, A. (2014). <i>The Value of Keeping the Right Customers.</i> Harvard Business Review.</li>
+              <li>McKinsey &amp; Company. <i>Reducing Churn in Telecom Through Advanced Analytics.</i></li>
+              <li>Dataset: Wireless Telecom Subscriber Dataset (<span class="code">Client.csv</span>, <span class="code">Record.csv</span>), GCI World April 2026, Matsuo-Iwasawa Lab.</li>
+              <li>Generative AI (Google Gemini) assisted with code verification and formatting, per the source disclosure. All metrics were verified against Colab outputs.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div x-show="toast" x-cloak x-transition.opacity class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-[13px] font-semibold px-4 py-2.5 rounded-xl shadow-lg" role="status" x-text="toast"></div>
+  <footer class="text-center text-[11px] text-slate-400 py-4">
+    Rifqie Zeaurrakhman · GCI World April 2026 Final Assignment · Verified Submission: <span class="num">Rifqiezea01.pdf</span> &amp; <span class="num">Rifqiezea01.ipynb</span>
+  </footer>
+</main>
+
+<script>
+/* ==========================================================================
+   VERIFIED CONSTANTS (Rifqiezea01.ipynb / Rifqiezea01.pdf)
+   ========================================================================== */
+const V = {
+  N: 100000, RETAINED: 50438, AT_RISK: 49562,
+  REV_AT_RISK_MO: 2870325.32,               // notebook cell: Potensi Pendapatan yang Hilang per bulan
+  ARPU_DISPLAY: 57.91,
+  EQP_CHURN: 421.089524, EQP_RET: 363.280503,
+  OVR_CHURN: 14.225203, OVR_RET: 12.816581,
+  ACC_RF: 62.43, ACC_BASE: 50.44
+};
+V.ARPU_EXACT = V.REV_AT_RISK_MO / V.AT_RISK; // 57.9138…
+const GINI = [
+  { f: 'eqpdays',    v: 0.030795, lever: 'L1', label: 'Device age (days)' },
+  { f: 'change_mou', v: 0.024729, lever: 'L2', label: 'Usage minutes change' },
+  { f: 'months',     v: 0.023058, lever: 'S',  label: 'Customer tenure' },
+  { f: 'change_rev', v: 0.020258, lever: 'L2', label: 'Monthly revenue change' },
+  { f: 'mou_Mean',   v: 0.020232, lever: 'L2', label: 'Avg. monthly minutes' },
+  { f: 'adjrev',     v: 0.019321, lever: 'S',  label: 'Adjusted total revenue' },
+  { f: 'totrev',     v: 0.019166, lever: 'S',  label: 'Total lifetime revenue' },
+  { f: 'avgqty',     v: 0.018705, lever: 'S',  label: 'Avg. monthly calls' },
+  { f: 'avgmou',     v: 0.018677, lever: 'S',  label: 'Avg. lifetime minutes' },
+  { f: 'avgrev',     v: 0.018537, lever: 'S',  label: 'Avg. lifetime revenue' }
+];
+const LEVER_COLOR = { L1: '#0F4C5C', L2: '#D97706', S: '#64748B' };
+const MISSING = [['numbcars',49.366],['dwllsize',38.308],['HHstatin',37.923],['ownrent',33.706],['dwlltype',31.909],['lor',30.190],['income',25.436],['adults',23.019],['infobase',22.079],['hnd_webcap',10.189],['prizm_social_one',7.388],['avg6mou',2.839]];
+
+const C = {}; // ECharts instances kept outside Alpine's reactive proxy
+let DL = null; // downloads capability namespace (published artifact only)
+if (window.claude && typeof window.claude.use === 'function') { window.claude.use('downloads').then(d => { DL = d; }, () => {}); }
+const AX = { axisLine: { lineStyle: { color: '#CBD5E1' } }, axisTick: { show: false }, axisLabel: { color: '#64748B', fontFamily: 'Plus Jakarta Sans', fontSize: 11 }, splitLine: { lineStyle: { color: '#EEF2F6' } } };
+const TT = { backgroundColor: '#0F172A', borderWidth: 0, padding: [8, 11], textStyle: { color: '#F8FAFC', fontFamily: 'Plus Jakarta Sans', fontSize: 12 }, extraCssText: 'border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.25);' };
+const MONO = 'JetBrains Mono';
+
+/* -------- surrogate logistic risk (illustrative weights; see disclosure) -------- */
+const B0 = Math.log(0.49562 / 0.50438);
+const sigmoid = x => 1 / (1 + Math.exp(-x));
+const EQP_MID = (V.EQP_CHURN + V.EQP_RET) / 2, OVR_MID = (V.OVR_CHURN + V.OVR_RET) / 2;
+function contributions(s) {
+  return {
+    eqp: 0.32 * (s.eqp - EQP_MID) / 100,
+    chg: s.chg < 0 ? -0.035 * s.chg : -0.012 * s.chg,
+    ovr: 0.045 * (s.ovr - OVR_MID),
+    mon: 0.35 * Math.exp(-((s.mon - 11.5) ** 2) / (2 * 2.5 ** 2)) - 0.018 * (s.mon - 18)
+  };
+}
+function scoreSub(s) {
+  const k = contributions(s);
+  const p = sigmoid(B0 + k.eqp + k.chg + k.ovr + k.mon);
+  const hi = p >= 0.5;
+  let tier, reasons = [];
+  if (hi && s.eqp > 400) {
+    tier = '1A';
+    reasons.push(`ML flag ${(p*100).toFixed(1)}% ≥ 50% and eqpdays ${s.eqp}d > 400d trigger`);
+    if (s.chg <= -10 || s.ovr > 14.23) reasons.push('Also shows a usage or bill anomaly, so add a Tier 1B right-size plan');
+  } else if (hi && (s.chg <= -10 || s.ovr > 14.23)) {
+    tier = '1B';
+    reasons.push(`ML flag ${(p*100).toFixed(1)}% ≥ 50% with a usage or bill anomaly`);
+    if (s.chg <= -10) reasons.push(`Sharp usage contraction: change_mou ${s.chg}%`);
+    if (s.ovr > 14.23) reasons.push(`Overage $${s.ovr.toFixed(2)}/mo exceeds the $14.23 churner mean`);
+  } else if (s.eqp >= 330 || (s.chg < 0 && s.chg > -10) || hi) {
+    tier = '2';
+    if (s.eqp >= 330 && s.eqp <= 400) reasons.push(`Handset ${s.eqp}d is in the 330–400d Month-11 pre-trigger window`);
+    else if (s.eqp > 400) reasons.push(`Handset ${s.eqp}d is past 400d but risk is ${(p*100).toFixed(1)}%, below the flag`);
+    if (s.chg < 0 && s.chg > -10) reasons.push(`Mild usage softening: change_mou ${s.chg}%`);
+    if (hi) reasons.push(`Flagged at ${(p*100).toFixed(1)}% with no root-cause trigger, so monitor digitally`);
+    if (!reasons.length) reasons.push('Early-warning signal detected');
+  } else {
+    tier = '3';
+    reasons.push(`Low propensity ${(p*100).toFixed(1)}% < 50%`);
+    reasons.push(`Handset ${s.eqp}d, stable usage (${s.chg>0?'+':''}${s.chg}%), overage $${s.ovr.toFixed(2)}`);
+  }
+  if (s.tot >= 2000 && (tier === '1A' || tier === '1B')) reasons.push('VIP totrev, so offer priority early-upgrade access');
+  return { p, tier, reasons, k };
+}
+
+function app() {
+  return {
+    tab: 'overview',
+    tabs: [
+      { id: 'overview', n: '01', label: 'Strategic Overview' },
+      { id: 'roi', n: '02', label: 'ROI Simulator' },
+      { id: 'features', n: '03', label: 'Feature Lab' },
+      { id: 'sandbox', n: '04', label: 'Subscriber Sandbox' },
+      { id: 'pipeline', n: '05', label: 'Pipeline & Rollout' }
+    ],
+    /* ---------------- story mode ---------------- */
+    story: { on: false, step: 0 },
+    storySteps: [
+      { short: 'The $34.44M Exposure', title: 'The $34.44M Churn Exposure', tab: 'overview', focus: ['card-sankey'],
+        text: '49,562 of 100,000 subscribers (49.56%) are at risk, putting $2.87M/mo ($34.44M/yr) of recurring revenue on the line.' },
+      { short: 'RF Behavioral Signals', title: 'Random Forest Behavioral Signals', tab: 'features', focus: ['card-gini', 'card-eqp'],
+        text: 'Handset age (eqpdays, 0.0308) and usage contraction (change_mou, 0.0247) top the Gini ranking. Churners carry handsets 57.81 days older.' },
+      { short: 'Live 4-Tier Routing', title: 'Live 4-Tier CRM Routing', tab: 'sandbox', focus: ['card-route', 'card-gauge'],
+        text: 'An Ageing Handset VIP (620d, high totrev) is flagged and routed to Tier 1A: a 5G trade-in plus a 12–24 month renewal.' },
+      { short: 'Month-1 Payback & ROI', title: 'Month-1 Payback & $3.23M Net ROI', tab: 'roi', focus: ['card-waterfall', 'card-cumflow'],
+        text: 'A 10% lift retains $3,444,384/yr gross. After $210K of Year-1 cost the net is $3,234,384 (1,540% ROI), paid back in Month 1 (+$132,032).' }
+    ],
+    /* ---------------- overview ---------------- */
+    workflow: [
+      { title: 'Stakes & EDA', body: '1:1 inner join of <span class="code">Client.csv</span> &amp; <span class="code">Record.csv</span> (100,000 × 100). Isolates handset ageing (421.09d vs. 363.28d) and recurring overage bill shock ($14.23 vs. $12.82/mo).', out: '100,000 accounts • 49.56% churn<br>$2.87M/mo ($34.44M/yr) at risk' },
+      { title: 'Random Forest Modeling', body: 'Zero-missing-value imputation (median + <span class="code">\'Unknown\'</span>), one-hot encoding, and an 80/20 hold-out split (<span class="code">random_state=42</span>) training a 100-tree Random Forest Classifier.', out: '62.43% accuracy<br>+11.99 pp over 50.44% baseline' },
+      { title: 'Dual-Lever CRM Engine', body: 'Replaces reactive discounts with <b>Proactive Device Refresh</b> (<span class="code">eqpdays &gt; 400d</span>) and <b>Usage Anomaly &amp; Overage Intervention</b> (<span class="code">change_mou</span>, <span class="code">ovrrev_Mean</span>).', out: 'Top drivers: eqpdays (0.0308)<br>&amp; change_mou (0.0247)' },
+      { title: '3-Month Rollout', body: '<b>A conservative 10% retention lift (~4,956 subscribers/mo)</b>, scaled through Month-1 integration, a Month-2 5,000-account A/B pilot, and a Month-3+ enterprise rollout.', out: 'Gross $3.44M/yr • Cost $210K<br>Net +$3.23M (Month-1 payback)' }
+    ],
+    /* ---------------- ROI ---------------- */
+    lift: 10, arpu: 57.91, setup: 150000, maint: 5000, activeRoiPreset: 'base',
+    roiPresets: [
+      { id: 'base', label: 'Conservative Baseline (10% Lift — $3.23M Net)', lift: 10 },
+      { id: 'pilot', label: 'A/B Pilot Floor (7.5% Lift)', lift: 7.5 },
+      { id: 'opt', label: 'Optimized CRM (15% Lift)', lift: 15 },
+      { id: 'ent', label: 'Enterprise Scale (20% Lift)', lift: 20 }
+    ],
+    sensLift: [5, 10, 15, 20], sensArpu: [45, 57.91, 70, 85],
+    /* ---------------- features ---------------- */
+    leverFilter: 'all',
+    leverFilters: [
+      { id: 'all', label: 'All 10 Features', color: 'linear-gradient(90deg,#0F4C5C,#D97706,#64748B)' },
+      { id: 'L1', label: 'Lever 1: Device Refresh', color: '#0F4C5C' },
+      { id: 'L2', label: 'Lever 2: Usage & Bill Anomaly', color: '#D97706' },
+      { id: 'S', label: 'Structural Baseline', color: '#64748B' }
+    ],
+    /* ---------------- sandbox ---------------- */
+    sub: { eqp: 620, chg: -5, ovr: 12, mon: 26, tot: 3200 },
+    activeSub: 'p-vip',
+    subPresets: [
+      { id: 'p-vip', name: 'Ageing Handset VIP', hint: '620d • $3,200 totrev', eqp: 620, chg: -5, ovr: 12, mon: 26, tot: 3200 },
+      { id: 'p-shock', name: 'Usage / Bill Shock', hint: '-22% mou • $38 overage', eqp: 290, chg: -22, ovr: 38, mon: 15, tot: 1850 },
+      { id: 'p-m11', name: 'Month-11 Watchlist', hint: '360d • month 11', eqp: 360, chg: -4, ovr: 9, mon: 11, tot: 640 },
+      { id: 'p-stable', name: 'Stable Loyalist', hint: '180d • +12% usage', eqp: 180, chg: 12, ovr: 3, mon: 40, tot: 2900 }
+    ],
+    tierMeta: {
+      '1A': { name: 'Tier 1A: Device Refresh', short: 'Device Refresh', color: '#B45309', intensity: 'Targeted hardware subsidy • high CLV lock-in', box: 'border-amber-300 bg-amber-50/70',
+              action: '5G trade-in voucher with a 12–24 month renewal contract, personalized SMS/email trade-in offer, and VIP early-upgrade access for top-totrev accounts.' },
+      '1B': { name: 'Tier 1B: Usage / Overage Intervention', short: 'Right-Size Plan', color: '#D97706', intensity: 'Low-cost plan adjustment • selective agent outreach', box: 'border-orange-200 bg-orange-50/60',
+              action: 'Proactive right-size flexible plan migration, automated real-time SMS overage threshold alerts, and a priority customer-success call for high-value shifts.' },
+      '2':  { name: 'Tier 2: Early-Warning Watchlist', short: 'Watchlist', color: '#0E7490', intensity: 'Near-zero marginal digital cost', box: 'border-cyan-200 bg-cyan-50/60',
+              action: 'Automated app/SMS usage check-in and a pre-emptive upgrade teaser in the 330–400d (Month-11) window, before cancellation intent forms.' },
+      '3':  { name: 'Tier 3: Stable Retained Base', short: '$0 Zero-Subsidy', color: '#475569', intensity: '$0 (zero subsidy leakage)', box: 'border-slate-200 bg-slate-50',
+              action: 'No paid retention subsidy, only standard service communications. This protects ARPU and keeps retention budget on genuine flight risk.' }
+    },
+    queue: [
+      { id: 'ARC-1001', name: 'Ageing Handset VIP',     eqp: 620, chg: -5,  ovr: 12, mon: 26, tot: 3200 },
+      { id: 'ARC-1002', name: 'Bill-Shock Heavy User',  eqp: 290, chg: -22, ovr: 38, mon: 15, tot: 1850 },
+      { id: 'ARC-1003', name: 'Month-11 Contract Edge', eqp: 360, chg: -4,  ovr: 9,  mon: 11, tot: 640 },
+      { id: 'ARC-1004', name: 'Stable Loyalist',        eqp: 180, chg: 12,  ovr: 3,  mon: 40, tot: 2900 },
+      { id: 'ARC-1005', name: 'Legacy 3G Holdout',      eqp: 780, chg: -18, ovr: 6,  mon: 48, tot: 3650 },
+      { id: 'ARC-1006', name: 'Silent Usage Collapse',  eqp: 240, chg: -62, ovr: 4,  mon: 20, tot: 900 },
+      { id: 'ARC-1007', name: 'Overage Spiral',         eqp: 310, chg: 5,   ovr: 46, mon: 18, tot: 1400 },
+      { id: 'ARC-1008', name: 'Fresh Upgrade',          eqp: 45,  chg: 8,   ovr: 2,  mon: 30, tot: 2100 },
+      { id: 'ARC-1009', name: 'Ageing + Shock Combo',   eqp: 540, chg: -35, ovr: 28, mon: 22, tot: 2400 },
+      { id: 'ARC-1010', name: 'New Joiner Drift',       eqp: 120, chg: -8,  ovr: 7,  mon: 4,  tot: 180 },
+      { id: 'ARC-1011', name: 'Watchlist Handset 390d', eqp: 390, chg: 2,   ovr: 11, mon: 34, tot: 1700 },
+      { id: 'ARC-1012', name: 'Long-Tenure Low Spend',  eqp: 260, chg: 3,   ovr: 1,  mon: 56, tot: 1500 }
+    ],
+    q: '', tierFilter: 'All', toast: '',
+    /* ---------------- pipeline ---------------- */
+    pipeStep: 0, phaseOpen: 1,
+    pipeline: [
+      { title: 'Relational Join', impl: 'Inner join of <span class="code">Client.csv</span> and <span class="code">Record.csv</span> on the primary key <span class="code">Customer_ID</span>.',
+        code: "df = pd.merge(client_df, record_df,\n              on='Customer_ID', how='inner')\nprint(df.shape)   # → (100000, 100)",
+        purpose: 'Produces a unified <b class="num">100,000 rows × 100 columns</b> subscriber profile table.' },
+      { title: 'Sparsity & Imputation', impl: '43 columns contained nulls, led by <span class="code">numbcars</span> 49.4%, <span class="code">dwllsize</span> 38.3%, <span class="code">HHstatin</span> 37.9% and <span class="code">ownrent</span> 33.7%. Categorical fields were filled with <span class="code">\'Unknown\'</span> and numeric columns with the column median.',
+        code: "df[cat_cols] = df[cat_cols].fillna('Unknown')\ndf[num_cols] = df[num_cols].fillna(df[num_cols].median())\ndf.isnull().sum().sum()   # → 0",
+        purpose: 'Removes all missing values (<b class="num">0 nulls remaining</b>) while staying robust to outliers.' },
+      { title: 'Identifier Removal', impl: 'Dropped the non-predictive surrogate identifier <span class="code">Customer_ID</span> before building the feature matrix.',
+        code: "if 'Customer_ID' in df.columns:\n    df = df.drop('Customer_ID', axis=1)",
+        purpose: 'Prevents ID memorization so the model learns from behavior.' },
+      { title: 'Categorical Encoding', impl: 'Applied <span class="code">pd.get_dummies(drop_first=True)</span> across all categorical attributes, then separated the target <span class="code">churn</span> from the features.',
+        code: "df_encoded = pd.get_dummies(df, drop_first=True)\nX = df_encoded.drop('churn', axis=1)\ny = df_encoded['churn']",
+        purpose: 'Converts nominal segments into collinearity-safe binary indicators.' },
+      { title: '80/20 Hold-Out Split', impl: 'Partitioned with <span class="code">train_test_split(test_size=0.2, random_state=42)</span> into <span class="num">N_train = 80,000</span> / <span class="num">N_test = 20,000</span>, then trained <span class="code">RandomForestClassifier(n_estimators=100)</span>.',
+        code: "X_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.2, random_state=42)\nrf_model = RandomForestClassifier(\n    n_estimators=100, random_state=42, n_jobs=-1)\nrf_model.fit(X_train, y_train)   # Acc → 62.43%",
+        purpose: 'Evaluates generalization on an untouched <b class="num">20,000-account</b> hold-out set. Fixing <span class="code">random_state=42</span> makes the feature rankings deterministic.' }
+    ],
+    phases: [
+      { when: 'M1', title: 'Phase 1: Integration & Refinement', gate: 'Month 1 • live data pipelines + CRM dashboards',
+        body: 'Connect the Random Forest engine to live enterprise data pipelines, integrate risk scores into existing CRM dashboards, and configure automated SMS/email trigger rules for marketing and care teams.' },
+      { when: 'M2', title: 'Phase 2: Targeted A/B Pilot Program', gate: 'Month 2 • 5,000-account controlled test',
+        body: '<b>Launch a controlled A/B test across 5,000 flagged high-risk subscribers</b> running the <i>Device Refresh</i> and <i>Right-Size Plan</i> offers. Monitor daily engagement and verify the true incremental retention lift. The 7.5% "A/B Pilot Floor" preset in the ROI Simulator stress-tests this gate.' },
+      { when: 'M3+', title: 'Phase 3: Enterprise Deployment', gate: 'Month 3+ • all business units + monthly retraining',
+        body: 'Roll out the AI Early Warning System across all business units, start automated <b>monthly model retraining</b> on fresh behavioral data, and scale toward the projected <span class="num font-semibold">$287,032/mo</span> in retained revenue.' }
+    ],
+
+    /* ======================= lifecycle ======================= */
+    boot() {
+      this.$nextTick(() => {
+        if (window.lucide) lucide.createIcons();
+        this.ensureCharts('overview');
+      });
+      this.$watch('lift', () => this.renderRoi());
+      this.$watch('arpu', () => this.renderRoi());
+      this.$watch('setup', () => this.renderRoi());
+      this.$watch('maint', () => this.renderRoi());
+      this.$watch('leverFilter', () => this.renderGini());
+      this.$watch('sub', () => this.renderSandbox(), { deep: true });
+      window.addEventListener('resize', () => Object.values(C).forEach(c => c && c.resize()));
+    },
+    setTab(id) {
+      this.tab = id;
+      this.$nextTick(() => {
+        this.ensureCharts(id);
+        if (window.lucide) lucide.createIcons();
+      });
+    },
+    ensureCharts(id) {
+      const mk = (key, el) => {
+        if (!C[key]) { const d = document.getElementById(el); if (!d) return; C[key] = echarts.init(d, null, { renderer: 'canvas' }); }
+        C[key].resize();
+      };
+      if (id === 'overview') { mk('sankey', 'ch-sankey'); this.renderSankey(); }
+      if (id === 'roi') { mk('wf', 'ch-waterfall'); mk('cum', 'ch-cumflow'); this.renderRoi(); }
+      if (id === 'features') { mk('eqp', 'ch-eqp'); mk('ovr', 'ch-ovr'); mk('gini', 'ch-gini'); mk('bench', 'ch-bench'); this.renderFeatures(); }
+      if (id === 'sandbox') { mk('gauge', 'ch-gauge'); mk('shap', 'ch-shap'); mk('radar', 'ch-radar'); this.renderSandbox(); }
+      if (id === 'pipeline') { mk('miss', 'ch-missing'); this.renderMissing(); }
+    },
+
+    /* ======================= story ======================= */
+    toggleStory() {
+      this.story.on = !this.story.on;
+      this.clearFocus();
+      if (this.story.on) this.goStory(0);
+    },
+    clearFocus() {
+      document.querySelectorAll('.story-focus').forEach(e => e.classList.remove('story-focus'));
+      Object.values(C).forEach(c => c && c.dispatchAction({ type: 'downplay' }));
+    },
+    goStory(i) {
+      if (i < 0 || i > 3) return;
+      this.story.step = i;
+      const s = this.storySteps[i];
+      this.clearFocus();
+      if (i === 1) this.leverFilter = 'all';
+      if (i === 2) this.loadSub(this.subPresets[0]);
+      if (i === 3) this.applyRoiPreset(this.roiPresets[0]);
+      this.setTab(s.tab);
+      setTimeout(() => {
+        s.focus.forEach(id => document.getElementById(id)?.classList.add('story-focus'));
+        document.getElementById(s.focus[0])?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (i === 0 && C.sankey) C.sankey.dispatchAction({ type: 'highlight', seriesIndex: 0, dataType: 'node', dataIndex: 2 });
+        if (i === 1 && C.gini) { C.gini.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: [0, 1] }); C.gini.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: 0 }); }
+        if (i === 3 && C.wf) C.wf.dispatchAction({ type: 'highlight', seriesIndex: 1, dataIndex: 3 });
+      }, 380);
+    },
+
+    /* ======================= formatting ======================= */
+    fmtInt(n) { return Math.round(n).toLocaleString('en-US'); },
+    fmtUSD(n, d = 0) { return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); },
+    fmtShort(n) { const s = n < 0 ? '-' : '+'; const a = Math.abs(n); return s + (a >= 1e6 ? '$' + (a / 1e6).toFixed(2) + 'M' : '$' + (a / 1e3).toFixed(0) + 'K'); },
+
+    /* ======================= ROI engine ======================= */
+    effArpu(a) { return Math.abs(a - V.ARPU_DISPLAY) < 0.005 ? V.ARPU_EXACT : a; },
+    calc(lift, arpu, setup, maint) {
+      const grossMo = Math.floor(V.AT_RISK * this.effArpu(arpu) * lift / 100);
+      const grossYr = grossMo * 12, cost = setup + 12 * maint, net = grossYr - cost;
+      const cum = []; let payback = null;
+      for (let m = 1; m <= 12; m++) { const v = grossMo * m - setup - maint * m; cum.push(v); if (payback === null && v >= 0) payback = m; }
+      return { grossMo, grossYr, cost, net, roi: net / cost * 100, saved: V.AT_RISK * lift / 100, cum, payback, m1: cum[0] };
+    },
+    get roi() { return this.calc(this.lift, this.arpu, this.setup, this.maint); },
+    netFor(l, a) { return this.calc(l, a, this.setup, this.maint).net; },
+    cellState(l, a) {
+      const exact = Math.abs(l - this.lift) < 1e-9 && Math.abs(a - this.arpu) < 0.005;
+      if (exact) return 'active';
+      const nl = this.sensLift.reduce((b, x) => Math.abs(x - this.lift) < Math.abs(b - this.lift) ? x : b);
+      const na = this.sensArpu.reduce((b, x) => Math.abs(x - this.arpu) < Math.abs(b - this.arpu) ? x : b);
+      const anyExact = this.sensLift.includes(this.lift) && this.sensArpu.some(x => Math.abs(x - this.arpu) < 0.005);
+      return (!anyExact && l === nl && a === na) ? 'nearest' : '';
+    },
+    cellStyle(l, a) {
+      const v = this.netFor(l, a);
+      if (v < 0) return 'background:#FEF3C7;color:#92400E';
+      const all = []; this.sensLift.forEach(x => this.sensArpu.forEach(y => all.push(this.netFor(x, y))));
+      const mx = Math.max(...all), t = Math.max(0, Math.min(1, v / mx));
+      // single-hue emerald ramp: #ECFDF5 → #059669 → #065F46
+      const stops = [[236,253,245],[5,150,105],[6,95,70]];
+      const seg = t < .6 ? 0 : 1, lt = seg === 0 ? t / .6 : (t - .6) / .4;
+      const c = stops[seg].map((s, i) => Math.round(s + (stops[seg+1][i] - s) * lt));
+      return `background:rgb(${c.join(',')});color:${t > .5 ? '#FFFFFF' : '#064E3B'}`;
+    },
+    applyRoiPreset(p) { this.lift = p.lift; this.arpu = 57.91; this.setup = 150000; this.maint = 5000; this.activeRoiPreset = p.id; },
+    resetRoi() { this.applyRoiPreset(this.roiPresets[0]); },
+    exportCsv() {
+      const r = this.roi;
+      const rows = [
+        ['Telecom Churn CRM Scenario Export'], ['Parameter', 'Value'],
+        ['Retention lift (%)', this.lift], ['Mean monthly ARPU ($)', this.arpu.toFixed(2)],
+        ['Setup cost ($)', this.setup], ['Monthly maintenance ($)', this.maint],
+        ['At-risk subscribers', V.AT_RISK], ['Saved subscribers / mo', r.saved.toFixed(1)],
+        ['Gross retained / mo ($)', r.grossMo], ['Gross retained / yr ($)', r.grossYr],
+        ['Total Year-1 cost ($)', r.cost], ['Net Year-1 benefit ($)', r.net],
+        ['ROI (%)', r.roi.toFixed(1)], ['Payback month', r.payback ?? '>12'], [],
+        ['Month', 'Gross retained ($)', 'Cost ($)', 'Net cash flow ($)', 'Cumulative net ($)']
+      ];
+      r.cum.forEach((v, i) => { const c = this.maint + (i === 0 ? this.setup : 0); rows.push(['M' + (i + 1), r.grossMo, c, r.grossMo - c, v]); });
+      const csv = rows.map(x => x.join(',')).join('\n');
+      const filename = `churn_crm_scenario_lift${this.lift}_arpu${this.arpu.toFixed(2)}.csv`;
+      const say = msg => { this.toast = msg; clearTimeout(this._tt); this._tt = setTimeout(() => this.toast = '', 3200); };
+      const copy = prefix => { try { navigator.clipboard.writeText(csv).then(() => say(prefix + 'CSV copied to clipboard'), () => say(prefix + 'CSV could not be copied')); } catch (e) { say(prefix + 'CSV could not be copied'); } };
+      if (DL) {
+        // Published artifact: save through the platform's downloads capability
+        DL.save({ filename, data: csv }).then(() => say('Scenario CSV saved'), e => {
+          if (e && e.code === 'declined') say('Download cancelled');
+          else if (e && e.code === 'rate_limited') say('A save prompt is already open, try again shortly');
+          else copy('Download unavailable here, so the ');
+        });
+        return;
+      }
+      // Local file: plain browser download, plus a clipboard copy in case the frame blocks it
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = filename;
+      try { a.click(); } catch (e) {}
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      copy('Download started and the ');
+    },
+    renderRoi() {
+      if (!C.wf || !C.cum) return;
+      const r = this.roi, k = v => +(v / 1000).toFixed(1);
+      const g = k(r.grossYr), s = k(this.setup), m = k(this.maint * 12), n = k(r.net);
+      const helper = [0, g - s, Math.max(0, g - s - m), 0];
+      const vis = [g, s, m, Math.abs(n)];
+      const colors = ['#0F4C5C', '#D97706', '#D97706', n >= 0 ? '#059669' : '#B45309'];
+      const labels = ['+$' + g.toLocaleString('en-US', { minimumFractionDigits: 1 }) + 'K', '-$' + s.toFixed(1) + 'K', '-$' + m.toFixed(1) + 'K', (n >= 0 ? '+$' : '-$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 1 }) + 'K'];
+      C.wf.setOption({
+        animationDurationUpdate: 450,
+        grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+        tooltip: { ...TT, trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => { const i = p[0].dataIndex; return `<b>${['Gross Retained Revenue', 'Initial Setup & CRM Build', 'Annual Model Maintenance', 'Net Year-1 Benefit'][i]}</b><br><span style="font-family:${MONO}">${labels[i]}</span>` + (i === 3 ? `<br><span style="opacity:.75">ROI ${this.fmtInt(r.roi)}% on ${this.fmtUSD(r.cost)}</span>` : ''); } },
+        xAxis: { type: 'category', data: ['Gross Retained\nRevenue (' + this.lift + '%)', 'Initial Setup\n& CRM Build', 'Annual Model\nMaintenance', 'Net Year-1\nBenefit'], ...AX, axisLabel: { ...AX.axisLabel, interval: 0, lineHeight: 14 } },
+        yAxis: { type: 'value', ...AX, axisLine: { show: false }, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: v => '$' + v.toLocaleString('en-US') + 'K' } },
+        series: [
+          { type: 'bar', stack: 'w', silent: true, itemStyle: { color: 'transparent' }, emphasis: { disabled: true }, data: helper },
+          { type: 'bar', stack: 'w', barWidth: '46%', data: vis.map((v, i) => ({ value: v, itemStyle: { color: colors[i], borderRadius: 4 } })),
+            label: { show: true, position: 'top', fontFamily: MONO, fontWeight: 700, fontSize: 12, color: '#0F172A', formatter: p => labels[p.dataIndex] },
+            emphasis: { itemStyle: { shadowBlur: 18, shadowColor: 'rgba(5,150,105,.55)' } },
+            markPoint: n >= 0 ? { symbol: 'roundRect', symbolSize: [118, 34], symbolOffset: [0, 0], itemStyle: { color: '#D97706' },
+              label: { color: '#fff', fontFamily: MONO, fontSize: 11, fontWeight: 700, lineHeight: 14, formatter: `${this.fmtInt(r.roi)}% ROI\n(${this.fmtShort(r.cost).replace('+', '')} cost)` },
+              data: [{ coord: [3, Math.abs(n) * 0.55] }] } : undefined }
+        ]
+      }, true);
+
+      const cumK = r.cum;
+      const months = cumK.map((_, i) => 'M' + (i + 1));
+      C.cum.setOption({
+        animationDurationUpdate: 450,
+        grid: { left: 8, right: 24, top: 52, bottom: 8, containLabel: true },
+        tooltip: { ...TT, trigger: 'axis', formatter: p => `<b>${p[0].axisValue}</b> cumulative net<br><span style="font-family:${MONO};font-size:13px">${(p[0].value >= 0 ? '+' : '-') + this.fmtUSD(Math.abs(p[0].value))}</span>` },
+        xAxis: { type: 'category', boundaryGap: false, data: months, ...AX },
+        yAxis: { type: 'value', ...AX, axisLine: { show: false }, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: v => (v / 1e6).toFixed(1) + 'M' } },
+        series: [{
+          type: 'line', data: cumK, smooth: false, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2.5, color: '#0F4C5C' },
+          itemStyle: { color: '#0F4C5C', borderColor: '#fff', borderWidth: 2 },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(5,150,105,.28)' }, { offset: 1, color: 'rgba(5,150,105,.02)' }]) },
+          markLine: { silent: true, symbol: 'none', lineStyle: { color: '#D97706', type: 'dashed', width: 1.5 }, label: { show: true, position: 'insideEndTop', formatter: 'Break-even $0', color: '#B45309', fontSize: 10 }, data: [{ yAxis: 0 }] },
+          markPoint: { symbol: 'pin', symbolSize: 0, data: [
+            { coord: [0, cumK[0]], label: { show: true, position: [10, -46], backgroundColor: '#FFF7EB', borderColor: '#D97706', borderWidth: 1, borderRadius: 6, padding: [4, 7], color: '#92400E', fontFamily: MONO, fontSize: 10.5, fontWeight: 700,
+              formatter: (r.payback === 1 ? 'Month-1 Payback\n' : 'Month 1\n') + (cumK[0] >= 0 ? '+' : '-') + this.fmtUSD(Math.abs(cumK[0])) } },
+            { coord: [11, cumK[11]], label: { show: true, position: 'left', distance: 12, backgroundColor: '#ECFDF5', borderColor: '#059669', borderWidth: 1, borderRadius: 6, padding: [4, 7], color: '#065F46', fontFamily: MONO, fontSize: 10.5, fontWeight: 700,
+              formatter: 'Month-12 Total\n' + (cumK[11] >= 0 ? '+' : '-') + this.fmtUSD(Math.abs(cumK[11])) } }
+          ] }
+        }]
+      }, true);
+    },
+
+    /* ======================= Sankey ======================= */
+    renderSankey() {
+      if (!C.sankey) return;
+      const w = document.getElementById('ch-sankey').clientWidth, narrow = w < 760;
+      const saved = 4956, unrec = 44606, t1a = 2478, t1b = 2478, t2 = 9912;
+      const nodes = [
+        { name: 'total', lbl: '100,000 Total Subscribers', sub: '$5.79M/mo', color: '#1E293B', depth: 0 },
+        { name: 'retained', lbl: '50,438 Retained Core', sub: '$35.05M/yr', color: '#0F4C5C', depth: 1 },
+        { name: 'atrisk', lbl: '49,562 At-Risk Pool', sub: '$34.44M/yr', color: '#D97706', depth: 1 },
+        { name: 't1a', lbl: 'Tier 1A: Ageing Handset (>400d)', sub: 'Device Refresh', color: '#B45309', depth: 2 },
+        { name: 't1b', lbl: 'Tier 1B: Usage/Overage Shock', sub: 'Right-Size + SMS', color: '#F59E0B', depth: 2 },
+        { name: 't2', lbl: 'Tier 2: Month-11 Watchlist', sub: '330–400d digital check-in', color: '#0E7490', depth: 2 },
+        { name: 'saved', lbl: '~4,956 Saved Subscribers/Mo', sub: '$3.44M/yr Gross | $3.23M/yr Net', color: '#059669', depth: 3 },
+        { name: 'unrec', lbl: 'Unrecovered Attrition (90%)', sub: '44,606 • $2.58M/mo', color: '#94A3B8', depth: 3 }
+      ];
+      const meta = Object.fromEntries(nodes.map(n => [n.name, n]));
+      C.sankey.setOption({
+        tooltip: { ...TT, trigger: 'item', formatter: p => {
+          if (p.dataType === 'node') { const m = meta[p.name]; return `<b>${m.lbl}</b><br><span style="opacity:.8">${m.sub}</span>`; }
+          const illus = ['t1a', 't1b', 't2'].includes(p.data.source) || ['t1a', 't1b', 't2'].includes(p.data.target) || (p.data.source === 'atrisk' && p.data.target === 'unrec');
+          return `${meta[p.data.source].lbl} → ${meta[p.data.target].lbl}<br><span style="font-family:${MONO}">${p.data.value.toLocaleString('en-US')} subscribers</span>` + (illus ? '<br><span style="opacity:.65;font-size:11px">Band width illustrative (no tier counts in source)</span>' : '');
+        } },
+        series: [{
+          type: 'sankey', left: 8, right: narrow ? 120 : 250, top: 26, bottom: 14,
+          nodeAlign: 'left', nodeWidth: 16, nodeGap: narrow ? 22 : 34, layoutIterations: 0, draggable: false,
+          emphasis: { focus: 'adjacency' },
+          lineStyle: { color: 'gradient', curveness: 0.5, opacity: 0.32 },
+          itemStyle: { borderWidth: 0, borderRadius: 3 },
+          label: {
+            color: '#0F172A', fontFamily: 'Plus Jakarta Sans', fontSize: narrow ? 10 : 12, fontWeight: 700, lineHeight: 15,
+            formatter: p => { const m = meta[p.name]; if (narrow) return `{t|${m.lbl}}`; return m.depth === 2 ? `{t|${m.lbl}}  {s|${m.sub}}` : `{t|${m.lbl}}\n{s|${m.sub}}`; },
+            backgroundColor: 'rgba(255,255,255,.82)', borderRadius: 4, padding: [2, 4],
+            rich: { t: { fontWeight: 700, fontSize: narrow ? 10 : 12, color: '#0F172A' }, s: { fontFamily: MONO, fontSize: 10.5, color: '#64748B', fontWeight: 500 } }
+          },
+          data: nodes.map(n => ({ name: n.name, depth: n.depth, itemStyle: { color: n.color } })),
+          links: [
+            { source: 'total', target: 'retained', value: 50438 },
+            { source: 'total', target: 'atrisk', value: 49562 },
+            { source: 'atrisk', target: 't1a', value: t1a },
+            { source: 'atrisk', target: 't1b', value: t1b },
+            { source: 'atrisk', target: 't2', value: t2 },
+            { source: 'atrisk', target: 'unrec', value: unrec - t2 },
+            { source: 't1a', target: 'saved', value: t1a, lineStyle: { opacity: 0.55 } },
+            { source: 't1b', target: 'saved', value: t1b, lineStyle: { opacity: 0.55 } },
+            { source: 't2', target: 'unrec', value: t2 }
+          ]
+        }]
+      }, true);
+    },
+
+    /* ======================= Feature lab ======================= */
+    renderFeatures() {
+      const cohort = (chart, ret, chu, unit, digits, mark) => chart.setOption({
+        grid: { left: 8, right: 30, top: 28, bottom: 4, containLabel: true },
+        tooltip: { ...TT, trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => `<b>${p[0].name.replace('\n', ' ')}</b><br><span style="font-family:${MONO}">${unit === '$' ? '$' + p[0].value.toFixed(digits) + '/mo' : p[0].value.toFixed(digits) + ' days'}</span>` },
+        xAxis: { type: 'category', data: ['Retained\n(n = 50,438)', 'Churned\n(n = 49,562)'], ...AX, axisLabel: { ...AX.axisLabel, lineHeight: 14 } },
+        yAxis: { type: 'value', ...AX, axisLine: { show: false }, max: mark ? 500 : 17.5, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: v => unit === '$' ? '$' + v : v } },
+        series: [{ type: 'bar', barWidth: '38%', data: [{ value: ret, itemStyle: { color: '#0F4C5C', borderRadius: [4, 4, 0, 0] } }, { value: chu, itemStyle: { color: '#D97706', borderRadius: [4, 4, 0, 0] } }],
+          label: { show: true, position: mark ? 'insideTop' : 'top', distance: mark ? 22 : 6, fontFamily: MONO, fontWeight: 700, color: mark ? '#FFFFFF' : '#0F172A', formatter: p => unit === '$' ? '$' + p.value.toFixed(2) + '/mo' : p.value.toFixed(2) + ' d' },
+          markLine: mark ? { symbol: 'none', silent: true, lineStyle: { color: '#B45309', type: 'dashed', width: 1.5 }, label: { position: 'insideEndTop', formatter: 'CRM trigger = 400 d', color: '#B45309', fontSize: 10.5, fontWeight: 700 }, data: [{ yAxis: 400 }] } : undefined }]
+      }, true);
+      if (C.eqp) cohort(C.eqp, V.EQP_RET, V.EQP_CHURN, 'd', 2, true);
+      if (C.ovr) cohort(C.ovr, V.OVR_RET, V.OVR_CHURN, '$', 2, false);
+      if (C.bench) C.bench.setOption({
+        grid: { left: 8, right: 12, top: 34, bottom: 4, containLabel: true },
+        tooltip: { ...TT, trigger: 'axis', axisPointer: { type: 'shadow' } },
+        xAxis: { type: 'category', data: ['Majority-Class\nBaseline', 'Random Forest\n(100 trees)'], ...AX, axisLabel: { ...AX.axisLabel, lineHeight: 14 } },
+        yAxis: { type: 'value', min: 0, max: 80, ...AX, axisLine: { show: false }, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: '{value}%' } },
+        series: [{ type: 'bar', barWidth: '44%', data: [{ value: V.ACC_BASE, itemStyle: { color: '#94A3B8', borderRadius: [4, 4, 0, 0] } }, { value: V.ACC_RF, itemStyle: { color: '#0F4C5C', borderRadius: [4, 4, 0, 0] } }],
+          label: { show: true, position: 'top', fontFamily: MONO, fontWeight: 700, color: '#0F172A', formatter: '{c}%' },
+          markLine: { symbol: 'none', silent: true, lineStyle: { color: '#059669', type: 'dashed' }, label: { formatter: '+11.99 pp lift', position: 'insideStartTop', color: '#047857', fontFamily: MONO, fontWeight: 700 }, data: [{ yAxis: V.ACC_RF }] } }]
+      }, true);
+      this.renderGini();
+    },
+    renderGini() {
+      if (!C.gini) return;
+      const f = this.leverFilter;
+      const rows = GINI.map((g, i) => ({ ...g, rank: i + 1 })).filter(g => f === 'all' || g.lever === f);
+      const lvName = { L1: 'Lever 1: Device Refresh', L2: 'Lever 2: Usage & Bill Anomaly', S: 'Structural Baseline' };
+      C.gini.setOption({
+        animationDurationUpdate: 400,
+        grid: { left: 8, right: 96, top: 6, bottom: 22, containLabel: true },
+        tooltip: { ...TT, trigger: 'item', formatter: p => { const g = rows[p.dataIndex]; return `<b>#${g.rank} ${g.f}</b> · ${g.label}<br><span style="font-family:${MONO}">Gini = ${g.v.toFixed(6)} (${(g.v * 100).toFixed(2)}%)</span><br><span style="opacity:.75">${lvName[g.lever]}</span>`; } },
+        xAxis: { type: 'value', max: 0.035, ...AX, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: v => v.toFixed(3) }, name: 'Random Forest Gini importance', nameLocation: 'middle', nameGap: 24, nameTextStyle: { color: '#94A3B8', fontSize: 10.5 } },
+        yAxis: { type: 'category', inverse: true, data: rows.map(g => g.f), ...AX, axisLine: { show: false },
+          axisLabel: { ...AX.axisLabel, fontFamily: MONO, fontSize: 11.5, color: '#334155', formatter: (v, i) => `#${rows[i].rank}  ${v}` } },
+        series: [{ type: 'bar', barWidth: rows.length > 3 ? '58%' : 28, data: rows.map(g => ({ value: g.v, itemStyle: { color: LEVER_COLOR[g.lever], borderRadius: [0, 4, 4, 0] } })),
+          label: { show: true, position: 'right', fontFamily: MONO, fontSize: 11, fontWeight: 700, color: '#0F172A', formatter: p => `${p.value.toFixed(4)}  (${(p.value * 100).toFixed(2)}%)` },
+          emphasis: { itemStyle: { shadowBlur: 14, shadowColor: 'rgba(217,119,6,.55)' } } }]
+      }, true);
+    },
+
+    /* ======================= Sandbox ======================= */
+    score(s) { return scoreSub(s); },
+    get risk() { return scoreSub(this.sub); },
+    loadSub(p, scroll = false) {
+      this.sub = { eqp: p.eqp, chg: p.chg, ovr: p.ovr, mon: p.mon, tot: p.tot };
+      this.activeSub = p.id;
+      if (scroll) document.getElementById('sandbox-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    queueCount(t) { return this.queue.filter(r => scoreSub(r).tier === t).length; },
+    filteredQueue() {
+      const q = this.q.trim().toLowerCase();
+      return this.queue.filter(r => (this.tierFilter === 'All' || scoreSub(r).tier === this.tierFilter) && (!q || r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || ('tier ' + scoreSub(r).tier).toLowerCase().includes(q)));
+    },
+    renderSandbox() {
+      if (!C.gauge) return;
+      const r = scoreSub(this.sub), pct = +(r.p * 100).toFixed(1), col = r.p >= 0.5 ? '#D97706' : '#0F4C5C';
+      C.gauge.setOption({
+        series: [{
+          type: 'gauge', startAngle: 210, endAngle: -30, min: 0, max: 100, radius: '92%', center: ['50%', '58%'],
+          progress: { show: true, width: 16, roundCap: true, itemStyle: { color: col } },
+          axisLine: { roundCap: true, lineStyle: { width: 16, color: [[0.5, '#E6EEF1'], [1, '#FCEBD3']] } },
+          pointer: { show: true, length: '58%', width: 5, itemStyle: { color: '#0F172A' } },
+          anchor: { show: true, size: 12, itemStyle: { color: '#0F172A', borderColor: '#fff', borderWidth: 2 } },
+          axisTick: { distance: -22, splitNumber: 2, lineStyle: { color: '#CBD5E1', width: 1 } },
+          splitLine: { distance: -24, length: 8, lineStyle: { color: '#94A3B8', width: 1.5 } },
+          axisLabel: { distance: 6, color: '#94A3B8', fontFamily: MONO, fontSize: 10, formatter: v => (v % 25 === 0 ? v : '') },
+          title: { offsetCenter: [0, '72%'], color: '#64748B', fontSize: 11, fontFamily: 'Plus Jakarta Sans' },
+          detail: { valueAnimation: true, offsetCenter: [0, '38%'], fontFamily: MONO, fontSize: 30, fontWeight: 700, color: col, formatter: '{value}%' },
+          data: [{ value: pct, name: '50% = RF decision threshold' }]
+        }]
+      });
+      // SHAP-style waterfall (sequential log-odds accumulation, expressed in probability pp)
+      const nw = document.getElementById('ch-shap').clientWidth < 480;
+      const steps = [['eqpdays', r.k.eqp], ['change_mou', r.k.chg], ['ovrrev_Mean', r.k.ovr], ['months', r.k.mon]];
+      let lo = B0, prevP = sigmoid(B0);
+      const cats = ['Base rate'], helper = [0], pos = [prevP * 100], neg = ['-'], labels = [(prevP * 100).toFixed(1) + '%'];
+      const posCol = [], deltas = [null];
+      steps.forEach(([nm, v]) => {
+        lo += v; const p = sigmoid(lo), d = (p - prevP) * 100;
+        cats.push(nm); deltas.push(d);
+        helper.push(Math.min(p, prevP) * 100);
+        if (d >= 0) { pos.push(Math.abs(d)); neg.push('-'); } else { neg.push(Math.abs(d)); pos.push('-'); }
+        labels.push((d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1) + (nw ? '' : ' pp'));
+        prevP = p;
+      });
+      cats.push('Final'); helper.push(0); pos.push(prevP * 100); neg.push('-'); labels.push((prevP * 100).toFixed(1) + '%'); deltas.push(null);
+      const lastIdx = cats.length - 1;
+      C.shap.setOption({
+        animationDurationUpdate: 350,
+        grid: { left: 6, right: 10, top: 26, bottom: 4, containLabel: true },
+        tooltip: { ...TT, trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => { const i = p[0].dataIndex; return `<b>${cats[i]}</b><br><span style="font-family:${MONO}">${labels[i]}</span>` + (deltas[i] != null ? `<br><span style="opacity:.75">${deltas[i] >= 0 ? 'Raises' : 'Lowers'} churn propensity</span>` : ''); } },
+        xAxis: { type: 'category', data: cats, ...AX, axisLabel: { ...AX.axisLabel, interval: 0, fontFamily: MONO, fontSize: 10, rotate: 0, formatter: v => v === 'ovrrev_Mean' ? 'ovrrev\n_Mean' : v === 'change_mou' ? 'change\n_mou' : v } },
+        yAxis: { type: 'value', min: 0, max: 100, ...AX, axisLine: { show: false }, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: '{value}%' } },
+        series: [
+          { type: 'bar', stack: 's', silent: true, itemStyle: { color: 'transparent' }, data: helper },
+          { type: 'bar', stack: 's', name: 'Raises risk', barWidth: '52%', data: pos.map((v, i) => v === '-' ? '-' : ({ value: v, itemStyle: { color: (i === 0 || i === lastIdx) ? (i === lastIdx ? (r.p >= .5 ? '#D97706' : '#0F4C5C') : '#94A3B8') : '#D97706', borderRadius: 3 } })),
+            label: { show: true, position: 'top', fontFamily: MONO, fontSize: nw ? 9 : 10.5, fontWeight: 700, color: '#0F172A', formatter: p => labels[p.dataIndex] } },
+          { type: 'bar', stack: 's', name: 'Lowers risk', data: neg.map(v => v === '-' ? '-' : ({ value: v, itemStyle: { color: '#0F4C5C', borderRadius: 3 } })),
+            label: { show: true, position: 'top', fontFamily: MONO, fontSize: nw ? 9 : 10.5, fontWeight: 700, color: '#0F172A', formatter: p => labels[p.dataIndex] } }
+        ]
+      }, true);
+      // Radar: normalized 0–100 (axis max = slider max); cohort means only on axes where the source reports them
+      const s = this.sub;
+      const ind = [
+        { name: 'Handset age\neqpdays', max: 900 }, { name: 'Overage\novrrev_Mean', max: 60 },
+        { name: 'Usage drop\n−change_mou', max: 80 }, { name: 'Tenure\nmonths', max: 60 }, { name: 'Lifetime rev.\ntotrev', max: 4000 }
+      ];
+      const subV = [s.eqp, s.ovr, Math.max(0, -s.chg), s.mon, s.tot];
+      const raw = [s.eqp + ' d', '$' + s.ovr.toFixed(2), s.chg + '%', s.mon + ' mo', this.fmtUSD(s.tot)];
+      C.radar.setOption({
+        color: ['#0F4C5C', '#D97706', '#64748B'],
+        legend: { bottom: 0, itemWidth: 10, itemHeight: 10, icon: 'roundRect', textStyle: { fontSize: 10.5, color: '#475569' }, data: ['Active subscriber', 'Churned cohort mean', 'Retained cohort mean'] },
+        tooltip: { ...TT, trigger: 'item', formatter: p => {
+          if (p.seriesName === 'Active subscriber') return `<b>Active subscriber</b><br>` + ind.map((x, i) => `${x.name.split('\n')[1]}: <span style="font-family:${MONO}">${raw[i]}</span>`).join('<br>');
+          return p.seriesName === 'Churned cohort mean' ? '<b>Churned cohort mean</b><br>eqpdays: 421.09 d<br>ovrrev_Mean: $14.23/mo<br><span style="opacity:.65">Other axes are not reported in the source</span>' : '<b>Retained cohort mean</b><br>eqpdays: 363.28 d<br>ovrrev_Mean: $12.82/mo<br><span style="opacity:.65">Other axes are not reported in the source</span>';
+        } },
+        radar: { indicator: ind, radius: '62%', center: ['50%', '48%'], splitNumber: 4, axisName: { color: '#475569', fontSize: 10, fontFamily: 'Plus Jakarta Sans', lineHeight: 12 },
+          splitLine: { lineStyle: { color: '#E2E8F0' } }, splitArea: { areaStyle: { color: ['#FFFFFF', '#F8FAFC'] } }, axisLine: { lineStyle: { color: '#E2E8F0' } } },
+        series: [{ type: 'radar', symbolSize: 7, data: [
+          { name: 'Active subscriber', value: subV, areaStyle: { color: 'rgba(15,76,92,.18)' }, lineStyle: { width: 2 } },
+          { name: 'Churned cohort mean', value: [V.EQP_CHURN, V.OVR_CHURN, '-', '-', '-'], lineStyle: { width: 2, type: 'dashed' }, symbol: 'diamond', symbolSize: 9 },
+          { name: 'Retained cohort mean', value: [V.EQP_RET, V.OVR_RET, '-', '-', '-'], lineStyle: { width: 2, type: 'dotted' }, symbol: 'circle', symbolSize: 8 }
+        ] }]
+      }, true);
+    },
+
+    /* ======================= Missingness ======================= */
+    renderMissing() {
+      if (!C.miss) return;
+      const named = ['numbcars', 'dwllsize', 'HHstatin', 'ownrent'];
+      C.miss.setOption({
+        grid: { left: 6, right: 52, top: 8, bottom: 4, containLabel: true },
+        tooltip: { ...TT, trigger: 'item', formatter: p => `<b>${p.name}</b><br><span style="font-family:${MONO}">${p.value.toFixed(3)}% missing → imputed</span>` },
+        xAxis: { type: 'value', max: 60, ...AX, axisLabel: { ...AX.axisLabel, fontFamily: MONO, formatter: '{value}%' } },
+        yAxis: { type: 'category', inverse: true, data: MISSING.map(m => m[0]), ...AX, axisLine: { show: false }, axisLabel: { ...AX.axisLabel, fontFamily: MONO, fontSize: 10.5 } },
+        series: [{ type: 'bar', barWidth: '62%', data: MISSING.map(m => ({ value: m[1], itemStyle: { color: named.includes(m[0]) ? '#D97706' : '#CBD5E1', borderRadius: [0, 4, 4, 0] } })),
+          label: { show: true, position: 'right', fontFamily: MONO, fontSize: 10.5, fontWeight: 600, color: '#334155', formatter: p => p.value.toFixed(1) + '%' } }]
+      }, true);
+    }
+  };
+}
+</script>
+</body>
+</html>
